@@ -22,10 +22,20 @@ try {
   assert.equal(await page.textContent("#summary"), "1 shared method");
   await page.click("#lang");
   assert.equal(await page.textContent("#summary"), "1 método compartido");
+  assert.match(await page.textContent("#checks"), /Local-MenuKit/);
   await page.click("#reset");
   const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
   for (const name of ["A", "B"]) {
-    await writer.add(name + "/manifest.json", new TextReader("{}"));
+    await writer.add(
+      name + "/manifest.json",
+      new TextReader(
+        JSON.stringify({
+          name,
+          namespace: "Kit",
+          dependencies: name === "A" ? ["Kit-B", "Kit-Missing"] : [],
+        }),
+      ),
+    );
     await writer.add(
       name + "/menu.gd",
       new TextReader('extends "res://menu.gd"\nfunc _ready():\n    pass'),
@@ -43,11 +53,15 @@ try {
   );
   await page.setInputFiles("#files", file);
   await page.waitForSelector("#results:visible");
+  assert.match(await page.textContent("#checks"), /Kit-Missing/);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.click("#download"),
   ]);
   const report = JSON.parse(readFileSync(await download.path()));
+  assert.deepEqual(report.manifestIssues, [
+    { kind: "missing", mod: "A", target: "Kit-Missing" },
+  ]);
   assert.deepEqual(report.mods, ["A", "B"]);
   assert.deepEqual(
     report.overlaps[0].scripts.map((s) => s.methods),

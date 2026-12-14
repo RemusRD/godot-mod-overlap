@@ -1,0 +1,4 @@
+interface:
+  display_name: "Godot Mod Overlap"
+  short_description: "Check Godot mod dependencies and shared methods"
+  default_prompt: "Use $godot-mod-overlap to review these Godot mod packages for missing dependencies and shared GDScript methods."

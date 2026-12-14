@@ -5,6 +5,7 @@ import {
   ZipReader,
 } from "@zip.js/zip.js/index-native.js";
 
+import { manifest, inspect } from "./manifests.js";
 const MiB = 1024 ** 2;
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 function requireInput(condition, key) {
@@ -80,6 +81,23 @@ export function compare(mods, scripts) {
   return { mods: [...mods].sort(), extensions, overlaps };
 }
 
+async function* zipEntries(reader) {
+  for await (const entry of reader.getEntriesGenerator()) {
+    if (entry.directory) continue;
+    yield {
+      name: entry.filename.replaceAll("\\", "/"),
+      size: entry.uncompressedSize,
+      read: () => {
+        requireInput(!entry.encrypted, "archive");
+        return entry.getData(new Uint8ArrayWriter(), {
+          checkSignature: true,
+          useWebWorkers: false,
+        });
+      },
+    };
+  }
+}
+
 export async function scan(files) {
   requireInput(
     files.length > 0 &&
@@ -88,27 +106,36 @@ export async function scan(files) {
     "size",
   );
   const mods = new Set(),
-    scripts = [];
+    scripts = [],
+    manifests = [];
   let total = 0,
     count = 0;
+  async function text(entry) {
+    total += entry.size;
+    requireInput(entry.size <= 4 * MiB && total <= 32 * MiB, "size");
+    const bytes = await entry.read();
+    requireInput(bytes.byteLength === entry.size, "archive");
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  }
   for (const file of files) {
-    const reader = new ZipReader(new BlobReader(file), {
-      useWebWorkers: false,
-    });
+    const roots = new Map(),
+      entries = new Map(),
+      seen = new Set();
+    const reader = file.localEntries
+      ? null
+      : new ZipReader(new BlobReader(file), { useWebWorkers: false });
     try {
-      const roots = new Map(),
-        entries = new Map();
-      for await (const entry of reader.getEntriesGenerator()) {
+      const source = file.localEntries ?? zipEntries(reader);
+      for await (const entry of source) {
         requireInput(++count <= 20000, "size");
-        if (entry.directory) continue;
-        const path = entry.filename.replaceAll("\\", "/");
+        const path = entry.name;
         if (path.startsWith("__MACOSX/")) continue;
         requireInput(
           !path.split("/").some((s) => !s || s === ".." || s === ".") &&
-            !entries.has(path),
+            !seen.has(path),
           "path",
         );
-        entries.set(path, entry);
+        seen.add(path);
         if (path === "manifest.json" || path.endsWith("/manifest.json")) {
           const root = path.slice(0, -"manifest.json".length);
           const mod = root
@@ -117,37 +144,28 @@ export async function scan(files) {
           requireInput(mod && !mods.has(mod), "duplicate");
           mods.add(mod);
           roots.set(root, mod);
+          manifests.push(manifest(mod, await text(entry)));
+        }
+        if (path.endsWith(".gd")) {
+          // Keep readers open until all manifest roots in this package are known.
+          entries.set(path, entry);
         }
       }
       requireInput(roots.size, "manifest");
       for (const [path, entry] of entries) {
-        if (!path.endsWith(".gd")) continue;
         let root = path.slice(0, path.lastIndexOf("/") + 1);
         while (root && !roots.has(root))
           root = root.slice(0, root.lastIndexOf("/", root.length - 2) + 1);
         if (!roots.has(root)) continue;
-        total += entry.uncompressedSize;
-        requireInput(
-          entry.uncompressedSize <= 4 * MiB && total <= 32 * MiB,
-          "size",
-        );
-        requireInput(!entry.encrypted, "archive");
-        const bytes = await entry.getData(new Uint8ArrayWriter(), {
-          checkSignature: true,
-          useWebWorkers: false,
-        });
-        const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
         scripts.push({
           mod: roots.get(root),
           file: path.slice(root.length),
-          source,
+          source: await text(entry),
         });
       }
     } finally {
-      await reader.close();
+      await reader?.close();
     }
   }
-  requireInput(mods.size >= 2, "pair");
-  requireInput(scripts.length, "scripts");
-  return compare(mods, scripts);
+  return { ...compare(mods, scripts), manifestIssues: inspect(manifests) };
 }

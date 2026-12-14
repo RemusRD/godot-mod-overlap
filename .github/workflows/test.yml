@@ -18,7 +18,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm test
       - run: npm run build
-      - run: git diff --exit-code -- docs/index.html
+      - run: npm test
+      - run: git diff --exit-code -- docs/index.html skills/godot-mod-overlap/scripts/mod-overlap.mjs
       - run: npm run test:browser

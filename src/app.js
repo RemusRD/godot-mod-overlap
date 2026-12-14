@@ -31,13 +31,13 @@ const labels = {
     "¿Qué mods cambian el mismo método?",
   ],
   subtitle: [
-    "Compare ZIPs to find shared scripts, method names and the exact lines to review.",
-    "Compara archivos ZIP para localizar scripts y métodos compartidos y las líneas que conviene revisar.",
+    "Check mod dependencies and find the exact lines where GDScript methods overlap.",
+    "Comprueba dependencias y localiza las líneas donde varios mods modifican el mismo método.",
   ],
   drop: ["Drop mod ZIPs here", "Arrastra aquí los ZIP de tus mods"],
   hint: [
-    "Choose two or more mods with a manifest.json file.",
-    "Elige dos o más mods que incluyan manifest.json.",
+    "One mod for dependencies, two or more to compare methods.",
+    "Un mod para comprobar dependencias, dos o más para comparar métodos.",
   ],
   open: ["Select ZIPs", "Elegir archivos ZIP"],
   demo: ["Try an example", "Probar un ejemplo"],
@@ -49,8 +49,8 @@ const labels = {
   json: ["Save JSON", "Guardar JSON"],
   limits: ["What can this detect?", "¿Qué puede detectar?"],
   explain: [
-    "The scanner compares top-level methods in GDScript files that extend the same literal res:// path. It cannot see load order, parent calls, dynamic hooks or compiled scripts. Use up to 64 trusted ZIPs (256 MiB total), 20,000 entries and 32 MiB of UTF-8 scripts (4 MiB each). ZIPs inside ZIPs are skipped.",
-    "Compara métodos de nivel superior en archivos GDScript que extienden la misma ruta literal res://. No detecta el orden de carga, llamadas al padre, enlaces dinámicos ni scripts compilados. Usa hasta 64 ZIP de confianza (256 MiB en total), 20 000 entradas y 32 MiB de scripts UTF-8 (4 MiB por archivo). Se omiten los ZIP anidados.",
+    "The scanner compares top-level methods in GDScript files that extend the same literal res:// path. It cannot see load order, parent calls, dynamic hooks or compiled scripts. Use up to 64 trusted ZIPs (256 MiB total), 20,000 entries and 32 MiB of UTF-8 scripts and manifests (4 MiB each). ZIPs inside ZIPs are skipped.",
+    "Compara métodos de nivel superior en archivos GDScript que extienden la misma ruta literal res://. No detecta el orden de carga, llamadas al padre, enlaces dinámicos ni scripts compilados. Usa hasta 64 ZIP de confianza (256 MiB en total), 20 000 entradas y 32 MiB de scripts y manifiestos UTF-8 (4 MiB por archivo). Se omiten los ZIP anidados.",
   ],
   issue: ["Report a problem ↗", "Informar de un problema ↗"],
   example: ["Example · Fictional mods", "Ejemplo · Mods ficticios"],
@@ -89,13 +89,30 @@ const labels = {
     "Every ZIP needs a manifest.json. Check the mod packages.",
     "Cada ZIP necesita un manifest.json. Comprueba los paquetes.",
   ],
-  scripts: [
-    "No .gd scripts found under a manifest. Compiled mods are unsupported.",
-    "No hay scripts .gd bajo un manifiesto. No se admiten mods compilados.",
+  checks: ["Manifest review", "Revisión de manifiestos"],
+  single: ["One package checked", "Un paquete analizado"],
+  singleHint: [
+    "Add another mod to compare methods. Only selected packages are considered.",
+    "Añade otro mod para comparar métodos. Solo se tienen en cuenta los paquetes seleccionados.",
   ],
-  pair: [
-    "Select at least two mods in the same step.",
-    "Selecciona al menos dos mods a la vez.",
+  ok: [
+    "No dependency warnings in this selection.",
+    "No hay avisos de dependencias en esta selección.",
+  ],
+  invalid: ["Could not read manifest", "No se pudo interpretar el manifiesto"],
+  fallback: [
+    "No declared ID, using folder or ZIP name",
+    "Sin ID declarado, se usa el nombre de carpeta o ZIP",
+  ],
+  duplicateId: ["Repeated mod ID", "ID de mod duplicado"],
+  versioned: ["Check version manually", "Comprueba la versión manualmente"],
+  missing: [
+    "Required but outside this selection",
+    "Requerido pero ausente de la selección",
+  ],
+  incompatible: [
+    "Declares incompatibility with",
+    "Declara incompatibilidad con",
   ],
 };
 let es = navigator.language.startsWith("es"),
@@ -129,6 +146,7 @@ function render() {
   $("privacy").style.display = report ? "none" : "";
   $("results").hidden = !report;
   $("items").replaceChildren();
+  $("checks").replaceChildren();
   if (!report) return;
   $("type").textContent = t(example ? "example" : "report");
   const { mods, extensions, overlaps } = report;
@@ -143,12 +161,29 @@ function render() {
         ? " shared method"
         : " shared methods");
   $("mods").textContent =
+    (es ? "Extensiones" : "Extensions") +
+    " · " +
     extensions +
-    (es ? " extensiones en " : " extensions in ") +
+    " / Mods · " +
     mods.length +
-    " mods · " +
+    " — " +
     mods.join(", ");
   $("advice").textContent = t(!extensions ? "zero" : count ? "review" : "none");
+  if (mods.length === 1) {
+    $("summary").textContent = t("single");
+    $("advice").textContent = t("singleHint");
+  }
+  $("checks").hidden = !report.manifestIssues;
+  if (report.manifestIssues) {
+    const checks = $("checks");
+    checks.append(el("h2", t("checks")));
+    if (!report.manifestIssues.length) checks.append(el("p", t("ok")));
+    for (const { kind, mod, target } of report.manifestIssues) {
+      const message = el("p");
+      message.append(el("b", mod), " · " + t(kind) + " · ", el("code", target));
+      checks.append(message);
+    }
+  }
   const sorted = [...overlaps].sort(
     (a, b) => b.shared.length - a.shared.length,
   );
@@ -252,6 +287,14 @@ $("demo").onclick = () => {
         "():\n    pass",
     })),
   );
-  show(compare(mods, scripts), true);
+  show(
+    {
+      ...compare(mods, scripts),
+      manifestIssues: [
+        { kind: "missing", mod: mods[1], target: "Local-MenuKit" },
+      ],
+    },
+    true,
+  );
 };
 render();

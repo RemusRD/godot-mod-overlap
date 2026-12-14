@@ -92,15 +92,36 @@ test("duplicate identities are rejected", async () => {
 });
 test("missing manifest", async () =>
   await assert.rejects(scan([await zip("A", { "a.gd": code })]), /manifest/));
-test("single mod", async () =>
-  await assert.rejects(scan([await mod("A")]), /pair/));
-test("missing scripts", async () =>
-  await assert.rejects(
-    scan([
-      await zip("AB", { "A/manifest.json": "{}", "B/manifest.json": "{}" }),
-    ]),
-    /scripts/,
-  ));
+test("single mod can check dependencies without scripts", async () => {
+  const single = await zip("Example", {
+    "manifest.json": JSON.stringify({
+      name: "Addon",
+      namespace: "Kit",
+      dependencies: ["Kit-Core"],
+      extra: { godot: { optional_dependencies: ["Kit-Optional"] } },
+    }),
+  });
+  const result = await scan([single]);
+  assert.deepEqual(result.manifestIssues, [
+    { kind: "missing", mod: "Example", target: "Kit-Core" },
+  ]);
+  assert.equal(result.extensions, 0);
+  const core = await zip("download", {
+    "manifest.json": '{"name":"Core","namespace":"Kit",}',
+  });
+  assert.deepEqual((await scan([single, core])).manifestIssues, []);
+});
+test("reports invalid manifests without losing script matches", async () => {
+  const result = await scan([
+    await zip("Bad", { "manifest.json": "bad", "a.gd": code }),
+    await mod("Other"),
+  ]);
+  assert.deepEqual(
+    result.manifestIssues.map((i) => i.kind),
+    ["invalid", "fallback"],
+  );
+  assert.deepEqual(result.overlaps[0].shared, ["_ready"]);
+});
 test("rejects larger selections before reading", async () =>
   await assert.rejects(scan([{ size: 257 * 1024 ** 2 }]), /size/));
 test("rejects unreadable archives", async () =>
@@ -116,4 +137,35 @@ test("ignores metadata and preserves a method called constructor", async () => {
   const result = await scan([file]);
   assert.deepEqual(result.mods, ["A", "B"]);
   assert.deepEqual(result.overlaps[0].shared, ["constructor"]);
+});
+test("declared incompatibilities and repeated IDs are distinct from missing dependencies", async () => {
+  const a = await zip("A", {
+    "manifest.json": JSON.stringify({
+      namespace: "My",
+      name: "A",
+      dependencies: ["My-C-1.0.0"],
+      extra: { godot: { incompatibilities: ["My-B", "My-D"] } },
+    }),
+  });
+  const b = await zip("B", {
+    "manifest.json": '{"namespace":"My","name":"B"}',
+  });
+  const duplicate = await zip("C", {
+    "manifest.json": '{"namespace":"My","name":"B"}',
+  });
+  const result = await scan([duplicate, b, a]);
+  assert.deepEqual(result.manifestIssues, [
+    { kind: "versioned", mod: "A", target: "My-C-1.0.0" },
+    { kind: "incompatible", mod: "A", target: "My-B" },
+    { kind: "duplicateId", mod: "C", target: "My-B" },
+  ]);
+});
+test("trailing commas are tolerated without rewriting quoted strings", async () => {
+  const only = await zip("A", {
+    "manifest.json":
+      '{"namespace":"My","name":"A","dependencies":["My-,}B",],}',
+  });
+  assert.deepEqual((await scan([only])).manifestIssues, [
+    { kind: "missing", mod: "A", target: "My-,}B" },
+  ]);
 });

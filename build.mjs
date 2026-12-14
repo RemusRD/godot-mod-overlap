@@ -25,3 +25,20 @@ const html = read("src/index.html")
   );
 mkdirSync("docs", { recursive: true });
 writeFileSync("docs/index.html", html);
+
+await build({
+  entryPoints: ["src/cli.js"],
+  outfile: "skills/godot-mod-overlap/scripts/mod-overlap.mjs",
+  bundle: true,
+  format: "esm",
+  target: "node22",
+  platform: "node",
+  minify: true,
+  legalComments: "inline",
+  banner: {
+    js:
+      "/*! Godot Mod Overlap · MPL-2.0 · https://github.com/RemusRD/godot-mod-overlap\n" +
+      read("node_modules/@zip.js/zip.js/LICENSE") +
+      "*/",
+  },
+});

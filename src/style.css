@@ -325,3 +325,24 @@ article summary code {
     font-size: 13px;
   }
 }
+
+#checks {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+#checks h2 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+#checks p + p {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+#checks code {
+  color: var(--ink);
+}
