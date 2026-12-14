@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta
+      name="description"
+      content="Compare Godot mod ZIPs locally to find shared GDScript methods and line numbers. No uploads, installation or sign-in."
+    />
+    <title>Godot Mod Overlap</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong><i data-icon="layers"></i>Godot Mod Overlap</strong>
+        <button id="lang">Español</button>
+        <a
+          href="https://github.com/RemusRD/godot-mod-overlap"
+          rel="noreferrer"
+          target="_blank"
+          >GitHub <i data-icon="link"></i
+        ></a>
+      </nav>
+    </header>
+    <main>
+      <section id="intro">
+        <p class="label" data-t="label"></p>
+        <h1 data-t="headline"></h1>
+        <p data-t="subtitle"></p>
+      </section>
+      <section id="drop">
+        <i data-icon="archive"></i>
+        <h2 data-t="drop"></h2>
+        <p data-t="hint"></p>
+        <div class="actions">
+          <button class="primary" id="browse">
+            <i data-icon="plus"></i><span data-t="open"></span>
+          </button>
+          <button id="demo">
+            <i data-icon="play"></i><span data-t="demo"></span>
+          </button>
+        </div>
+        <input
+          type="file"
+          id="files"
+          accept=".zip,application/zip"
+          multiple
+          hidden
+        />
+      </section>
+      <p id="privacy"><i data-icon="lock"></i><span data-t="private"></span></p>
+      <p role="status" id="status"></p>
+      <section id="results" hidden>
+        <div class="toolbar">
+          <button id="reset">
+            <i data-icon="back"></i><span data-t="reset"></span>
+          </button>
+          <button id="download">
+            <i data-icon="download"></i><span data-t="json"></span>
+          </button>
+        </div>
+        <p class="label" id="type"></p>
+        <h1 id="summary" tabindex="-1"></h1>
+        <p id="mods"></p>
+        <p id="advice"></p>
+        <div id="items"></div>
+      </section>
+      <footer>
+        <details>
+          <summary data-t="limits"></summary>
+          <p data-t="explain"></p>
+        </details>
+        <a
+          href="https://github.com/RemusRD/godot-mod-overlap/issues/new"
+          target="_blank"
+          rel="noreferrer"
+          data-t="issue"
+        ></a>
+      </footer>
+    </main>
+    <noscript>Enable JavaScript to compare ZIP files locally.</noscript>
+    <script>
+      /*JS*/
+    </script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "godot-mod-overlap",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "MPL-2.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "2.27.0",
+    "lucide": "1.91.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0"
+  }
+}
